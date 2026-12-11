@@ -81,6 +81,10 @@ export class EventRepository {
     return this.findById(id)!;
   }
 
+  hasConfirmedBookings(id: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM bookings WHERE event_id = ? AND status = 'confirmed' LIMIT 1").get(id);
+  }
+
   delete(id: number): void {
     this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
   }

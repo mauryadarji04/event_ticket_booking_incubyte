@@ -7,6 +7,9 @@ import { authenticate } from './auth/auth.middleware';
 import { EventRepository } from './events/event.repository';
 import { EventService } from './events/event.service';
 import { eventRoutes } from './events/event.routes';
+import { BookingRepository } from './bookings/booking.repository';
+import { BookingService } from './bookings/booking.service';
+import { bookingRoutes } from './bookings/booking.routes';
 import type { AppConfig } from './config';
 import { HttpError } from './errors';
 
@@ -22,7 +25,9 @@ export function createApp(config: AppConfig) {
     config.adminEmails.map((e) => e.toLowerCase()),
   );
 
-  const eventService = new EventService(new EventRepository(config.db), config.now);
+  const eventRepository = new EventRepository(config.db);
+  const eventService = new EventService(eventRepository, config.now);
+  const bookingService = new BookingService(new BookingRepository(config.db), eventRepository, config.now);
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes(authService));
@@ -31,6 +36,7 @@ export function createApp(config: AppConfig) {
   const requireAuth = authenticate(config.jwtSecret);
   app.use('/api/events', requireAuth, eventRoutes(eventService));
   app.use('/api/bookings', requireAuth);
+  app.use('/api', requireAuth, bookingRoutes(bookingService));
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Route not found')));
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

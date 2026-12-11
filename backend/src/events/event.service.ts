@@ -57,6 +57,13 @@ export const searchSchema = z.object({
   maxPrice: optionalNumber('maxPrice'),
 });
 
+export const addSeatsSchema = z.object({
+  seats: z
+    .number({ error: 'Seats must be a whole number of at least 1' })
+    .int('Seats must be a whole number of at least 1')
+    .min(1, 'Seats must be a whole number of at least 1'),
+});
+
 export class EventService {
   constructor(
     private readonly events: EventRepository,
@@ -84,7 +91,16 @@ export class EventService {
 
   delete(id: number): void {
     this.get(id);
+    // Deleting would silently erase customers' bookings, so make the admin cancel/resolve them first.
+    if (this.events.hasConfirmedBookings(id)) {
+      throw conflict('Cannot delete an event that still has confirmed bookings');
+    }
     this.events.delete(id);
+  }
+
+  addSeats(id: number, seats: number): Event {
+    const existing = this.get(id);
+    return this.events.update(id, { ...stripId(existing), seatsAvailable: existing.seatsAvailable + seats });
   }
 
   get(id: number): Event {

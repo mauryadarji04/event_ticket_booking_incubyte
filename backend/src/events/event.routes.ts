@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAdmin } from '../auth/auth.middleware';
 import { notFound } from '../errors';
 import { parse } from '../validate';
-import { eventSchema, eventUpdateSchema, searchSchema, type EventService } from './event.service';
+import { addSeatsSchema, eventSchema, eventUpdateSchema, searchSchema, type EventService } from './event.service';
 
 /** Parses an `:id` path parameter; a non-numeric id simply cannot match an event. */
 export const idParam = (raw: string | string[]): number => {
@@ -34,6 +34,11 @@ export function eventRoutes(service: EventService): Router {
   router.delete('/:id', requireAdmin, (req, res) => {
     service.delete(idParam(req.params.id));
     res.status(204).end();
+  });
+
+  router.post('/:id/add-seats', requireAdmin, (req, res) => {
+    const { seats } = parse(addSeatsSchema, req.body);
+    res.json(service.addSeats(idParam(req.params.id), seats));
   });
 
   return router;
