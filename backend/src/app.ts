@@ -4,6 +4,9 @@ import { UserRepository } from './auth/auth.repository';
 import { AuthService } from './auth/auth.service';
 import { authRoutes } from './auth/auth.routes';
 import { authenticate } from './auth/auth.middleware';
+import { EventRepository } from './events/event.repository';
+import { EventService } from './events/event.service';
+import { eventRoutes } from './events/event.routes';
 import type { AppConfig } from './config';
 import { HttpError } from './errors';
 
@@ -19,12 +22,14 @@ export function createApp(config: AppConfig) {
     config.adminEmails.map((e) => e.toLowerCase()),
   );
 
+  const eventService = new EventService(new EventRepository(config.db), config.now);
+
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes(authService));
 
   // Everything below requires a valid token.
   const requireAuth = authenticate(config.jwtSecret);
-  app.use('/api/events', requireAuth);
+  app.use('/api/events', requireAuth, eventRoutes(eventService));
   app.use('/api/bookings', requireAuth);
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Route not found')));
