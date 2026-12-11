@@ -32,10 +32,9 @@ export function createApp(config: AppConfig) {
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes(authService));
 
-  // Everything below requires a valid token.
+  // Everything below requires a valid token (events and bookings both live under /api).
   const requireAuth = authenticate(config.jwtSecret);
   app.use('/api/events', requireAuth, eventRoutes(eventService));
-  app.use('/api/bookings', requireAuth);
   app.use('/api', requireAuth, bookingRoutes(bookingService));
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Route not found')));
