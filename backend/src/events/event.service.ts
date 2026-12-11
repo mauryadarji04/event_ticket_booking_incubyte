@@ -57,10 +57,6 @@ export const searchSchema = z.object({
   maxPrice: optionalNumber('maxPrice'),
 });
 
-export const addSeatsSchema = z.object({
-  seats: z.number().int('Seats must be a whole number').min(1, 'Must add at least 1 seat'),
-});
-
 export class EventService {
   constructor(
     private readonly events: EventRepository,
@@ -89,11 +85,6 @@ export class EventService {
   delete(id: number): void {
     this.get(id);
     this.events.delete(id);
-  }
-
-  addSeats(id: number, seats: number): Event {
-    const existing = this.get(id);
-    return this.events.update(id, { ...stripId(existing), seatsAvailable: existing.seatsAvailable + seats });
   }
 
   get(id: number): Event {
