@@ -1,0 +1,12 @@
+{
+  "name": "event-booking-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pretest": "node -e \"require('fs').rmSync('.e2e-data', {recursive:true, force:true})\"",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}
