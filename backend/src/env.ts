@@ -7,4 +7,5 @@ export const env = {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
+  corsOrigin: process.env.CORS_ORIGIN,
 };
