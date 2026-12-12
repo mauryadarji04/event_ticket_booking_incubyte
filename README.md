@@ -1,6 +1,8 @@
 # Boxoffice: Event Ticket Booking System
 
-A full-stack event ticket booking app built for the Incubyte TDD kata. Users register, browse upcoming events, search and filter them, book a chosen number of tickets and cancel bookings. Admins add, edit and delete events and add seats.
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+
+A full-stack event ticket booking app built for the Incubyte TDD kata. Users register, browse upcoming events with pagination and sorting, search and filter them, book tickets, join a waitlist on sold-out events, download QR e-tickets, and cancel bookings. Admins add, edit and delete events, add seats (auto-promoting waitlisted users), and monitor sales on an analytics dashboard.
 
 | | |
 | --- | --- |
@@ -24,11 +26,13 @@ More: [register](docs/screenshots/02-register.png), [cancel confirmation](docs/s
 
 ## Features
 
-**Everyone:** register and log in (JWT), see all upcoming events as ticket-style cards, search by name, venue, category, date range and price range, book tickets (the dialog asks how many), view and cancel their own bookings.
+**Everyone:** register and log in (JWT validated via `/api/auth/me` on load), toggle light/dark mode, browse paginated & sorted upcoming events as ticket-style cards, search by name, venue, category, date range and price range, book tickets, join the waitlist on sold-out events (auto-promoted FIFO when bookings cancel or seats are added), view and download QR-code e-tickets, and cancel bookings.
 
-**Book button rules:** disabled and labelled *Sold out* when no seats remain, and *Event started* once the start time has passed.
+**Book button rules:** offers *Join waitlist* when no seats remain, and is disabled and labelled *Event started* once the start time has passed.
 
-**Admins only:** add, edit and delete events, and add seats to an event.
+**Admins only:** add, edit and delete events, add seats to an event (triggering FIFO waitlist promotion), and view the sales dashboard (revenue, tickets sold, and occupancy percentage per event).
+
+**API docs & security:** interactive Swagger/OpenAPI docs at `/api/docs`, `helmet` security headers, and rate-limiting on `/api/auth/login` and `/api/auth/register`.
 
 ## Getting started
 
@@ -52,6 +56,7 @@ Environment variables (all optional locally):
 | `DB_PATH` | `data/events.db` | SQLite database file (persisted on disk) |
 | `JWT_SECRET` | dev-only value | **Set this to a long random string in any real deployment** |
 | `ADMIN_EMAILS` | `admin@example.com` | Comma-separated emails that get the admin role when they register |
+| `CORS_ORIGIN` | unset (permissive) | Comma-separated allowed origins when frontend is hosted separately |
 
 The env vars are read from the process environment. With `.env.example` as a reference, export them or prefix the command, e.g. `JWT_SECRET=... npm start`.
 
@@ -63,7 +68,20 @@ npm install
 npm run dev
 ```
 
-The Vite dev server proxies `/api` to `http://localhost:4000`. To point it elsewhere: `VITE_API_TARGET=http://host:port npm run dev`.
+The Vite dev server proxies `/api` to `http://localhost:4000`. To point it elsewhere: `VITE_API_TARGET=http://host:port npm run dev`. For production builds targeting a separately hosted backend, set `VITE_API_URL=https://your-api-host`.
+
+### 3. One-command Docker stack
+
+```bash
+docker compose up --build
+```
+
+Runs the backend on `http://localhost:4000` (with a persistent `sqlite_data` volume at `/data/events.db`) and the frontend on `http://localhost:5173`.
+
+### 4. Live deployment
+
+- **Backend (Render):** Use [`render.yaml`](render.yaml) to deploy the Express API with a persistent disk mounted at `/var/data` (`DB_PATH=/var/data/events.db`), auto-generated `JWT_SECRET`, and `CORS_ORIGIN` set to your frontend URL.
+- **Frontend (Vercel / Netlify):** Deploy `frontend/` with [`frontend/vercel.json`](frontend/vercel.json) or [`frontend/netlify.toml`](frontend/netlify.toml) and set `VITE_API_URL` to your deployed backend URL.
 
 ### Demo accounts (created by `npm run seed`)
 
@@ -77,8 +95,9 @@ Anyone can also register. Registering with an email listed in `ADMIN_EMAILS` cre
 ### Running the tests
 
 ```bash
-cd backend  && npm test              # 77 API tests (npm run test:coverage adds a coverage report)
-cd frontend && npm test              # 27 UI tests
+cd backend  && npm test              # API + concurrency tests (npm run test:coverage adds a coverage report)
+cd frontend && npm test              # UI component & helper tests
+cd e2e      && npm install && npm test   # Playwright end-to-end tests against live backend + frontend
 ```
 
 The full results are in [docs/test-report.md](docs/test-report.md). Backend coverage is about 99% of lines.
@@ -91,15 +110,19 @@ All routes are under `/api`. Everything except `/auth/*` and `/health` needs `Au
 | --- | --- | --- |
 | `POST /auth/register` | public | `{ name, email, password }` (password at least 8 characters) |
 | `POST /auth/login` | public | `{ email, password }` returns `{ token, user }` |
+| `GET /auth/me` | user | Validate token and return `{ user }` |
+| `GET /docs` | public | Swagger / OpenAPI interactive documentation |
 | `POST /events` | admin | Add an event |
-| `GET /events` | user | Upcoming events, soonest first |
-| `GET /events/search` | user | Query: `name`, `venue`, `category`, `from`, `to`, `minPrice`, `maxPrice` (combined with AND) |
+| `GET /events` | user | Upcoming events (paginated & sortable via `page`, `limit`, `sortBy`, `sortDir`) |
+| `GET /events/search` | user | Query: `name`, `venue`, `category`, `from`, `to`, `minPrice`, `maxPrice`, `page`, `limit`, `sortBy`, `sortDir` |
 | `PUT /events/:id` | admin | Update any event fields |
 | `DELETE /events/:id` | admin | Delete an event |
 | `POST /events/:id/book` | user | `{ "tickets": 2 }` |
-| `POST /events/:id/add-seats` | admin | `{ "seats": 50 }` |
-| `GET /bookings/me` | user | The caller's bookings, newest first, with event details and a `cancellable` flag |
-| `POST /bookings/:id/cancel` | owner | Cancel a booking |
+| `POST /events/:id/waitlist` | user | Join waitlist for a sold-out event `{ "tickets": 2 }` |
+| `POST /events/:id/add-seats` | admin | `{ "seats": 50 }` (auto-promotes waitlisted bookings FIFO) |
+| `GET /bookings/me` | user | The caller's bookings, newest first, with event details and `cancellable` flag |
+| `POST /bookings/:id/cancel` | owner | Cancel a booking (auto-promotes waitlisted bookings FIFO) |
+| `GET /admin/dashboard` | admin | Per-event revenue, tickets sold, remaining seats, and occupancy percentage |
 
 An event has: `id`, `code` (unique), `name`, `venue`, `category`, `dateTime`, `price`, `seatsAvailable`.
 
