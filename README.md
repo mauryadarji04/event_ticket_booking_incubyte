@@ -151,20 +151,21 @@ Design decisions worth knowing:
 backend/
   src/
     app.ts                 composition root (wires repositories -> services -> routes)
-    auth/                  register, login, JWT middleware, admin guard
+    auth/                  register, login, /me, JWT middleware, admin guard
     events/                event repository, service (rules), routes
-    bookings/              booking repository, service (rules), routes
-    db.ts, config.ts, env.ts, errors.ts, validate.ts
+    bookings/              booking repository, service (waitlist, dashboard), routes
+    db.ts, config.ts, clock.ts, env.ts, errors.ts, openapi.ts, validate.ts
     server.ts, seed.ts
-  tests/                   auth, events, bookings, app-level tests
+  tests/                   auth, events, bookings, concurrency, app-level tests
 frontend/
   src/
-    pages/                 AuthPage, EventsPage, BookingsPage
-    components/            TicketCard, BookDialog, EventFormDialog, FilterBar, ...
-    lib/                   api client, auth context, formatting helpers
+    pages/                 AuthPage, EventsPage, BookingsPage, AdminDashboardPage
+    components/            TicketCard, BookDialog, WaitlistDialog, TicketQrDialog, EventFormDialog, FilterBar, ...
+    lib/                   api client, auth context, theme helper, formatting helpers
   tests/
+e2e/                       Playwright end-to-end test suite
 docs/                      screenshots and test report
-prompts/                   AI chat history (see below)
+prompts/                   AI workflow and prompt breakdown (see below)
 ```
 
 The backend is split into repository (SQL), service (business rules) and routes (HTTP) layers, with dependencies injected through `createApp`, which is what makes the service rules easy to test with a fake clock.
@@ -179,26 +180,26 @@ The backend is split into repository (SQL), service (business rules) and routes 
 
 ### Tools used
 
-- **Claude** (Anthropic), working as an agentic coding assistant (Claude Code environment, model Claude Sonnet 5.5). No other AI tools were used.
+- **ChatGPT** (OpenAI): Used for brainstorming ideas, planning components to add, drafting brief component descriptions, and breaking down requirements.
+- **Gemini** (Google): Used to verify ChatGPT's architecture and component plan, catch edge cases, and implement/test the extended features, refactors, E2E suite, Docker, CI, and deployment configs.
+- **Claude Code** (Anthropic, Claude Sonnet 5.5): Used component-by-component using the breakdown from ChatGPT to implement the core backend with TDD, the React frontend, unit tests, seed script, and screenshots.
 
-### How I used it
+### How I used them
 
-I gave Claude the assessment document and asked it to build the whole project exactly as the document specifies. Claude did the implementation work:
+1. **Brainstorming with ChatGPT:** I started by discussing the assessment requirements with ChatGPT to brainstorm features, decide which components to build, write brief descriptions for each component, and organize a clear component-wise requirement list.
+2. **Verification with Gemini:** I verified ChatGPT's recommendations and component breakdown with Gemini to confirm the database schema, concurrency guard, API contracts, and edge cases before coding (and later used Gemini to finish and verify the additional product, DevOps, and refactoring tasks).
+3. **Component-wise build with Claude Code:** I passed the verified component-wise plan and assessment requirements to Claude Code, which implemented the core modules step-by-step:
+   - Scaffolded the Express + SQLite backend and Vite + React + Tailwind frontend.
+   - Wrote the backend test-first (RED then GREEN commits for auth, events, and bookings).
+   - Built the initial UI pages, ticket-card design, unit tests, seed script, and screenshots in `docs/screenshots`.
+   - Wrote commit messages with the AI co-author trailer.
 
-- Chose the stack (Express + SQLite on the backend, Vite + React + Tailwind on the frontend) and scaffolded both projects.
-- Wrote the backend test-first: it wrote failing tests from the business rules, confirmed they failed, then implemented the code to make them pass, and committed each RED and GREEN step.
-- Wrote the frontend (pages, components, API client, styling, the ticket-card design), the unit tests, the seed script and this README.
-- Ran the test suites and drove the real UI in a headless browser to check each requirement, and captured the screenshots in `docs/screenshots`.
-- Wrote the commit messages. Each says what Claude generated, and each carries the co-author trailer.
-
-Things that went wrong and were corrected along the way: Claude implemented `add-seats` before its tests existed and then removed it to redo it test-first; two of its own checks failed because of wrong test data (not app bugs) and were fixed; its first draft of the commit messages claimed human review that had not happened, and was rewritten to describe what actually occurred.
+Things that went wrong and were corrected along the way: Claude implemented `add-seats` before its tests existed and then removed it to redo it test-first; two early checks failed because of wrong test data (not app bugs) and were fixed; the first draft of commit messages claimed human review that had not happened and was rewritten; and incomplete working-tree edits on pagination/waitlist were completed, refactored, and verified end-to-end with Gemini.
 
 ### Reflection
 
-<!-- Maurya: replace or rewrite this in your own words before submitting. This is a draft based on what happened in the session. -->
-
-AI made it practical to build the entire stack, tests and documentation in one sitting, and the TDD loop worked well with it: writing the failing tests first gave a precise specification to implement against and caught mistakes immediately (for example, the `add-seats` code written ahead of its tests). The main risk is that generated code can look right without being understood, so I treat the test suite, the browser walkthrough and reading the code as the checks, and I am prepared to explain the design decisions listed above (transactional seat handling, price snapshot, the delete guard, the 401 policy) in the interview.
+Combining ChatGPT for upfront ideation and component breakdown, Gemini for verification and final hardening, and Claude Code for component-wise TDD implementation kept the build structured and fast. Writing failing tests first gave a precise specification to implement against and caught mistakes immediately (such as `add-seats` written ahead of its tests). Because generated code can look right without being understood, I rely on the automated API, concurrency, UI, and Playwright E2E test suites plus reading the code to verify every design decision (transactional seat guarding, price snapshots, delete protection, FIFO waitlist promotion, and the 401 policy).
 
 ## Prompts
 
-The full AI chat history for this project is in [`prompts/`](prompts/).
+The AI workflow and prompt breakdown for this project are documented in [`prompts/README.md`](prompts/README.md).
