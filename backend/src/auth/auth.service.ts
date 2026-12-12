@@ -34,6 +34,11 @@ export class AuthService {
     return toPublicUser(this.users.create(input.name, input.email, hash, role));
   }
 
+  findById(id: number): PublicUser | undefined {
+    const user = this.users.findById(id);
+    return user ? toPublicUser(user) : undefined;
+  }
+
   login(input: z.infer<typeof loginSchema>): { token: string; user: PublicUser } {
     const user = this.users.findByEmail(input.email);
     // Same message for unknown email and wrong password so accounts cannot be enumerated.

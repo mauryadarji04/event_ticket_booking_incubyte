@@ -1,23 +1,45 @@
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { UserRepository } from './auth/auth.repository';
-import { AuthService } from './auth/auth.service';
-import { authRoutes } from './auth/auth.routes';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 import { authenticate } from './auth/auth.middleware';
-import { EventRepository } from './events/event.repository';
-import { EventService } from './events/event.service';
-import { eventRoutes } from './events/event.routes';
+import { UserRepository } from './auth/auth.repository';
+import { authRoutes } from './auth/auth.routes';
+import { AuthService } from './auth/auth.service';
 import { BookingRepository } from './bookings/booking.repository';
-import { BookingService } from './bookings/booking.service';
 import { bookingRoutes } from './bookings/booking.routes';
+import { BookingService } from './bookings/booking.service';
 import type { AppConfig } from './config';
 import { HttpError } from './errors';
+import { EventRepository } from './events/event.repository';
+import { eventRoutes } from './events/event.routes';
+import { EventService } from './events/event.service';
+import { openApiSpec } from './openapi';
 
 /** Composition root: wires repositories, services and routes together. */
 export function createApp(config: AppConfig) {
   const app = express();
-  app.use(cors());
+
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(
+    cors(
+      config.corsOrigin
+        ? { origin: config.corsOrigin.split(',').map((o) => o.trim()), credentials: false }
+        : undefined,
+    ),
+  );
   app.use(express.json());
+
+  // Rate-limit login and register to slow brute-force attempts without throttling /auth/me.
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later.' },
+    skip: () => process.env.NODE_ENV === 'test',
+  });
 
   const authService = new AuthService(
     new UserRepository(config.db),
@@ -26,11 +48,17 @@ export function createApp(config: AppConfig) {
   );
 
   const eventRepository = new EventRepository(config.db);
-  const eventService = new EventService(eventRepository, config.now);
-  const bookingService = new BookingService(new BookingRepository(config.db), eventRepository, config.now);
+  const bookingRepository = new BookingRepository(config.db);
+  const eventService = new EventService(eventRepository, config.now, bookingRepository);
+  const bookingService = new BookingService(bookingRepository, eventRepository, config.now);
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-  app.use('/api/auth', authRoutes(authService));
+  app.use('/api/auth/login', authLimiter);
+  app.use('/api/auth/register', authLimiter);
+  app.use('/api/auth', authRoutes(authService, config.jwtSecret));
+
+  // Swagger UI at /api/docs
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   // Everything below requires a valid token (events and bookings both live under /api).
   const requireAuth = authenticate(config.jwtSecret);

@@ -100,3 +100,24 @@ describe('authentication middleware', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('GET /api/auth/me', () => {
+  it('returns the current user for a valid JWT', async () => {
+    const { app } = buildTestApp();
+    await request(app).post('/api/auth/register').send(valid);
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: valid.email, password: valid.password });
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${login.body.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ name: 'Asha', email: 'asha@example.com', role: 'user' });
+  });
+
+  it('rejects missing or invalid tokens with 401', async () => {
+    const { app } = buildTestApp();
+    expect((await request(app).get('/api/auth/me')).status).toBe(401);
+    expect((await request(app).get('/api/auth/me').set('Authorization', 'Bearer bad')).status).toBe(401);
+  });
+});

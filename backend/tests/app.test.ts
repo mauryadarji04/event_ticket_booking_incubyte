@@ -50,6 +50,16 @@ describe('app-level behaviour', () => {
     const token = await adminToken(app);
     await createEvent(app, token, { name: 'Plain Event' });
     const res = await request(app).get('/api/events/search?name=%25').set('Authorization', `Bearer ${token}`);
-    expect(res.body).toEqual([]);
+    expect(res.body.events).toEqual([]);
+  });
+
+  it('sets security headers via helmet and serves Swagger UI at /api/docs', async () => {
+    const { app } = buildTestApp();
+    const health = await request(app).get('/api/health');
+    expect(health.headers['x-content-type-options']).toBe('nosniff');
+
+    const docs = await request(app).get('/api/docs/');
+    expect(docs.status).toBe(200);
+    expect(docs.text).toContain('swagger');
   });
 });
