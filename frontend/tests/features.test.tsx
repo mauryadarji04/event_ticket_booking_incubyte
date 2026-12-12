@@ -6,6 +6,7 @@ import { WaitlistDialog } from '../src/components/WaitlistDialog';
 import { api } from '../src/lib/api';
 import type { BookingItem, EventItem } from '../src/lib/types';
 import { AdminDashboardPage } from '../src/pages/AdminDashboardPage';
+import { ToastProvider, useToast } from '../src/lib/toast';
 
 const soldOutEvent: EventItem = {
   id: 9,
@@ -86,5 +87,22 @@ describe('WaitlistDialog, TicketQrDialog, and AdminDashboardPage', () => {
     expect(await screen.findByText('Rock Night')).toBeInTheDocument();
     expect(screen.getAllByText('$1,500.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('30%').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('renders toast messages with theme-adaptive text and background classes', async () => {
+    function Trigger() {
+      const toast = useToast();
+      return <button type="button" onClick={() => toast('success', 'Event updated')}>Notify</button>;
+    }
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Notify' }));
+    const msg = await screen.findByText('Event updated');
+    expect(msg.className).toContain('bg-ink');
+    expect(msg.className).toContain('text-paper');
+    expect(msg.className).not.toContain('text-white');
   });
 });

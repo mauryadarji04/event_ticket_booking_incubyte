@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={`rise max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${
-              t.kind === 'success' ? 'bg-ink text-white' : 'bg-coral text-white'
+              t.kind === 'success' ? 'bg-ink text-paper ring-1 ring-line' : 'bg-coral-soft text-coral ring-1 ring-coral/40'
             }`}
           >
             {t.text}

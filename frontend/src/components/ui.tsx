@@ -68,7 +68,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="modal-title"
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-card p-0 text-ink shadow-2xl backdrop:bg-ink/50"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-card p-0 text-ink shadow-2xl backdrop:bg-black/60"
     >
       <div className="p-6">
         <h2 id="modal-title" className="mb-4 text-xl font-semibold">{title}</h2>
