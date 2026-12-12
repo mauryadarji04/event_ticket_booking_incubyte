@@ -32,7 +32,7 @@ More: [register](docs/screenshots/02-register.png), [cancel confirmation](docs/s
 
 ## Getting started
 
-Requirements: Node.js 20+ and npm.
+Requirements: Node.js 22 or newer and npm (the backend database driver requires Node 22+).
 
 ### 1. Backend (http://localhost:4000)
 
