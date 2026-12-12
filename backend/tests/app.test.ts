@@ -62,4 +62,19 @@ describe('app-level behaviour', () => {
     expect(docs.status).toBe(200);
     expect(docs.text).toContain('swagger');
   });
+
+  it('handles login rate-limiting cleanly behind a reverse proxy (X-Forwarded-For)', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const { app } = buildTestApp();
+      const res = await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.10')
+        .send({ email: 'nobody@example.com', password: 'password123' });
+      expect(res.status).toBe(401);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
 });

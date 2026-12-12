@@ -20,6 +20,8 @@ import { openApiSpec } from './openapi';
 /** Composition root: wires repositories, services and routes together. */
 export function createApp(config: AppConfig) {
   const app = express();
+  // Trust the first reverse-proxy hop (Render/Nginx/Cloudflare) so rateLimit reads X-Forwarded-For without throwing.
+  app.set('trust proxy', 1);
 
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
