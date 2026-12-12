@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   tickets     INTEGER NOT NULL CHECK (tickets >= 1),
   total_price REAL    NOT NULL,
   booked_at   TEXT    NOT NULL,
-  status      TEXT    NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled'))
+  status      TEXT    NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled', 'waitlisted')),
+  waitlist_position INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_date ON events(date_time);

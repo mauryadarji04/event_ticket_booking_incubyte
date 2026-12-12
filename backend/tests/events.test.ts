@@ -53,7 +53,28 @@ describe('GET /api/events', () => {
 
     const res = await request(app).get('/api/events').set(auth(await userToken(app)));
     expect(res.status).toBe(200);
-    expect(res.body.map((e: { code: string }) => e.code)).toEqual(['SOON', 'LATE']);
+    expect(res.body.events.map((e: { code: string }) => e.code)).toEqual(['SOON', 'LATE']);
+    expect(res.body).toMatchObject({ total: 2, page: 1, limit: 20, totalPages: 1 });
+  });
+
+  it('paginates and sorts upcoming events', async () => {
+    const { app } = buildTestApp();
+    const token = await adminToken(app);
+    await createEvent(app, token, { code: 'E1', name: 'Zebra Gala', price: 30, dateTime: '2030-02-01T10:00:00.000Z' });
+    await createEvent(app, token, { code: 'E2', name: 'Alpha Fest', price: 90, dateTime: '2030-03-01T10:00:00.000Z' });
+    await createEvent(app, token, { code: 'E3', name: 'Mid Show', price: 60, dateTime: '2030-04-01T10:00:00.000Z' });
+
+    const user = await userToken(app);
+    const p1 = await request(app).get('/api/events?page=1&limit=2&sortBy=price&sortDir=desc').set(auth(user));
+    expect(p1.status).toBe(200);
+    expect(p1.body.events.map((e: { code: string }) => e.code)).toEqual(['E2', 'E3']);
+    expect(p1.body).toMatchObject({ total: 3, page: 1, limit: 2, totalPages: 2 });
+
+    const p2 = await request(app).get('/api/events?page=2&limit=2&sortBy=price&sortDir=desc').set(auth(user));
+    expect(p2.body.events.map((e: { code: string }) => e.code)).toEqual(['E1']);
+
+    const byName = await request(app).get('/api/events?sortBy=name&sortDir=asc').set(auth(user));
+    expect(byName.body.events.map((e: { code: string }) => e.code)).toEqual(['E2', 'E3', 'E1']);
   });
 });
 
@@ -66,7 +87,7 @@ describe('GET /api/events/search', () => {
     await createEvent(app, admin, { code: 'C', name: 'Derby Day', venue: 'City Stadium', category: 'sports', price: 20, dateTime: '2030-04-20T15:00:00.000Z' });
     return { app, token: await userToken(app) };
   }
-  const codes = (r: { body: { code: string }[] }) => r.body.map((e) => e.code);
+  const codes = (r: { body: { events: { code: string }[] } }) => r.body.events.map((e) => e.code);
 
   it('searches by name (partial, case-insensitive)', async () => {
     const { app, token } = await seeded();
@@ -176,7 +197,7 @@ describe('DELETE /api/events/:id', () => {
     const res = await request(app).delete(`/api/events/${ev.id}`).set(auth(token));
     expect(res.status).toBe(204);
     const list = await request(app).get('/api/events').set(auth(token));
-    expect(list.body).toHaveLength(0);
+    expect(list.body.events).toHaveLength(0);
   });
 
   it('forbids a normal user', async () => {

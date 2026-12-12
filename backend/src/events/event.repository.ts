@@ -21,6 +21,18 @@ export interface EventFilters {
   to?: string;
   minPrice?: number;
   maxPrice?: number;
+  page?: number;
+  limit?: number;
+  sortBy?: 'dateTime' | 'price' | 'name';
+  sortDir?: 'asc' | 'desc';
+}
+
+export interface EventPage {
+  events: Event[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 interface EventRow {
@@ -90,7 +102,14 @@ export class EventRepository {
   }
 
   /** Upcoming events (date_time > `now`) matching every supplied filter, soonest first. */
-  searchUpcoming(now: string, f: EventFilters = {}): Event[] {
+  searchUpcoming(now: string, f: EventFilters = {}): EventPage {
+    const SORT_COLS: Record<string, string> = { dateTime: 'date_time', price: 'price', name: 'name' };
+    const col = SORT_COLS[f.sortBy ?? 'dateTime'] ?? 'date_time';
+    const dir = f.sortDir === 'desc' ? 'DESC' : 'ASC';
+    const page = Math.max(1, f.page ?? 1);
+    const limit = Math.min(100, Math.max(1, f.limit ?? 20));
+    const offset = (page - 1) * limit;
+
     const where = ['date_time > @now'];
     const params: Record<string, unknown> = { now };
     if (f.name) { where.push("name LIKE @name ESCAPE '\\'"); params.name = like(f.name); }
@@ -100,9 +119,13 @@ export class EventRepository {
     if (f.to) { where.push('date_time <= @to'); params.to = f.to; }
     if (f.minPrice !== undefined) { where.push('price >= @minPrice'); params.minPrice = f.minPrice; }
     if (f.maxPrice !== undefined) { where.push('price <= @maxPrice'); params.maxPrice = f.maxPrice; }
+
+    const whereClause = where.join(' AND ');
+    const total = (this.db.prepare(`SELECT COUNT(*) AS n FROM events WHERE ${whereClause}`).get(params) as { n: number }).n;
     const rows = this.db
-      .prepare(`SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY date_time ASC, id ASC`)
-      .all(params) as EventRow[];
-    return rows.map(toEvent);
+      .prepare(`SELECT * FROM events WHERE ${whereClause} ORDER BY ${col} ${dir}, id ASC LIMIT @limit OFFSET @offset`)
+      .all({ ...params, limit, offset }) as EventRow[];
+
+    return { events: rows.map(toEvent), total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 }

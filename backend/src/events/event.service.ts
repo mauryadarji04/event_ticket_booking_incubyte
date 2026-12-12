@@ -1,12 +1,9 @@
 import { z } from 'zod';
+import type { BookingRepository } from '../bookings/booking.repository';
+import { hasStarted, type Clock } from '../clock';
 import { conflict, notFound } from '../errors';
-import type { Event, EventFilters, EventRepository, NewEvent } from './event.repository';
-
-/** ISO-8601 date-time string, normalised to UTC so string comparison orders correctly. */
-const isoDateTime = z
-  .string()
-  .refine((s) => !Number.isNaN(new Date(s).getTime()), 'Must be a valid date-time')
-  .transform((s) => new Date(s).toISOString());
+import { isoDateTime, optionalDate, optionalNumber, positiveInt } from '../validate';
+import type { Event, EventFilters, EventPage, EventRepository, NewEvent } from './event.repository';
 
 export const eventSchema = z.object({
   code: z.string().trim().min(1, 'Event code is required'),
@@ -20,33 +17,6 @@ export const eventSchema = z.object({
 
 export const eventUpdateSchema = eventSchema.partial();
 
-const optionalNumber = (label: string) =>
-  z
-    .string()
-    .optional()
-    .transform((v, ctx) => {
-      if (v === undefined || v === '') return undefined;
-      const n = Number(v);
-      if (Number.isNaN(n)) {
-        ctx.addIssue({ code: 'custom', message: `${label} must be a number` });
-        return z.NEVER;
-      }
-      return n;
-    });
-
-const optionalDate = z
-  .string()
-  .optional()
-  .transform((v, ctx) => {
-    if (!v) return undefined;
-    const d = new Date(v);
-    if (Number.isNaN(d.getTime())) {
-      ctx.addIssue({ code: 'custom', message: 'Date filters must be valid date-times' });
-      return z.NEVER;
-    }
-    return d.toISOString();
-  });
-
 export const searchSchema = z.object({
   name: z.string().trim().optional(),
   venue: z.string().trim().optional(),
@@ -55,19 +25,21 @@ export const searchSchema = z.object({
   to: optionalDate,
   minPrice: optionalNumber('minPrice'),
   maxPrice: optionalNumber('maxPrice'),
+  page: optionalNumber('page'),
+  limit: optionalNumber('limit'),
+  sortBy: z.enum(['dateTime', 'price', 'name']).optional(),
+  sortDir: z.enum(['asc', 'desc']).optional(),
 });
 
 export const addSeatsSchema = z.object({
-  seats: z
-    .number({ error: 'Seats must be a whole number of at least 1' })
-    .int('Seats must be a whole number of at least 1')
-    .min(1, 'Seats must be a whole number of at least 1'),
+  seats: positiveInt('Seats'),
 });
 
 export class EventService {
   constructor(
     private readonly events: EventRepository,
-    private readonly now: () => Date,
+    private readonly now: Clock,
+    private readonly bookings?: BookingRepository,
   ) {}
 
   create(input: NewEvent): Event {
@@ -75,11 +47,11 @@ export class EventService {
     return this.events.create(input);
   }
 
-  listUpcoming(): Event[] {
-    return this.events.searchUpcoming(this.now().toISOString());
+  listUpcoming(filters: EventFilters = {}): EventPage {
+    return this.events.searchUpcoming(this.now().toISOString(), filters);
   }
 
-  search(filters: EventFilters): Event[] {
+  search(filters: EventFilters): EventPage {
     return this.events.searchUpcoming(this.now().toISOString(), filters);
   }
 
@@ -99,8 +71,16 @@ export class EventService {
   }
 
   addSeats(id: number, seats: number): Event {
-    const existing = this.get(id);
-    return this.events.update(id, { ...stripId(existing), seatsAvailable: existing.seatsAvailable + seats });
+    const run = () => {
+      const existing = this.get(id);
+      const updated = this.events.update(id, { ...stripId(existing), seatsAvailable: existing.seatsAvailable + seats });
+      if (this.bookings && !hasStarted(updated.dateTime, this.now)) {
+        this.bookings.promoteWaitlist(id, updated.price);
+        return this.get(id);
+      }
+      return updated;
+    };
+    return this.bookings ? this.bookings.inTransaction(run) : run();
   }
 
   get(id: number): Event {

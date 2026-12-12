@@ -236,3 +236,107 @@ describe('DELETE /api/events/:id with bookings', () => {
     expect(res.status).toBe(204);
   });
 });
+
+describe('Waitlist & auto-promotion', () => {
+  it('lets a user join the waitlist for a sold-out event in FIFO order', async () => {
+    const { app, event } = await setup({ seatsAvailable: 0 });
+    const u1 = await userToken(app, 'w1@example.com');
+    const u2 = await userToken(app, 'w2@example.com');
+
+    const r1 = await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(u1)).send({ tickets: 2 });
+    const r2 = await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(u2)).send({ tickets: 1 });
+
+    expect(r1.status).toBe(201);
+    expect(r1.body).toMatchObject({ status: 'waitlisted', tickets: 2, waitlistPosition: 1 });
+    expect(r2.status).toBe(201);
+    expect(r2.body).toMatchObject({ status: 'waitlisted', tickets: 1, waitlistPosition: 2 });
+  });
+
+  it('rejects joining waitlist when seats are still available or event has started', async () => {
+    const { app, user, event, clock } = await setup({ seatsAvailable: 3 });
+    const avail = await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(user)).send({ tickets: 1 });
+    expect(avail.status).toBe(400);
+
+    clock.now = new Date('2030-02-01T19:00:00.000Z');
+    const started = await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(user)).send({ tickets: 1 });
+    expect(started.status).toBe(400);
+  });
+
+  it('auto-promotes waitlisted bookings FIFO when a confirmed booking is cancelled', async () => {
+    const { app, user, book, seats, event } = await setup({ seatsAvailable: 2, price: 40 });
+    const { body: confirmed } = await book(user, 2);
+    expect(seats()).toBe(0);
+
+    const w1 = await userToken(app, 'w1@example.com');
+    const w2 = await userToken(app, 'w2@example.com');
+    await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(w1)).send({ tickets: 1 });
+    await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(w2)).send({ tickets: 1 });
+
+    const cancel = await request(app).post(`/api/bookings/${confirmed.id}/cancel`).set(auth(user));
+    expect(cancel.status).toBe(200);
+    expect(seats()).toBe(0);
+
+    const w1Bookings = await request(app).get('/api/bookings/me').set(auth(w1));
+    const w2Bookings = await request(app).get('/api/bookings/me').set(auth(w2));
+    expect(w1Bookings.body[0]).toMatchObject({ status: 'confirmed', totalPrice: 40, tickets: 1 });
+    expect(w2Bookings.body[0]).toMatchObject({ status: 'confirmed', totalPrice: 40, tickets: 1 });
+  });
+
+  it('auto-promotes waitlisted bookings when an admin adds seats', async () => {
+    const { app, admin, seats, event } = await setup({ seatsAvailable: 0, price: 50 });
+    const w1 = await userToken(app, 'w1@example.com');
+    const w2 = await userToken(app, 'w2@example.com');
+    await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(w1)).send({ tickets: 2 });
+    await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(w2)).send({ tickets: 3 });
+
+    const res = await request(app).post(`/api/events/${event.id}/add-seats`).set(auth(admin)).send({ seats: 4 });
+    expect(res.status).toBe(200);
+    // w1 (2 tickets) promoted; w2 needs 3 tickets and only 2 remain so stays waitlisted.
+    expect(res.body.seatsAvailable).toBe(2);
+    expect(seats()).toBe(2);
+
+    const w1Bookings = await request(app).get('/api/bookings/me').set(auth(w1));
+    const w2Bookings = await request(app).get('/api/bookings/me').set(auth(w2));
+    expect(w1Bookings.body[0]).toMatchObject({ status: 'confirmed', totalPrice: 100 });
+    expect(w2Bookings.body[0]).toMatchObject({ status: 'waitlisted', waitlistPosition: 2 });
+  });
+
+  it('cancels a waitlisted booking without modifying seat count', async () => {
+    const { app, user, event, seats } = await setup({ seatsAvailable: 0 });
+    const { body: wait } = await request(app).post(`/api/events/${event.id}/waitlist`).set(auth(user)).send({ tickets: 2 });
+    const res = await request(app).post(`/api/bookings/${wait.id}/cancel`).set(auth(user));
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('cancelled');
+    expect(seats()).toBe(0);
+  });
+});
+
+describe('GET /api/admin/dashboard', () => {
+  it('returns revenue, tickets sold and occupancy per event for admins', async () => {
+    const { app, admin, user, book, event } = await setup({ price: 50, seatsAvailable: 10 });
+    const { body: b1 } = await book(user, 3);
+    const { body: b2 } = await book(user, 2);
+    await request(app).post(`/api/bookings/${b2.id}/cancel`).set(auth(user));
+    expect(b1.status).toBe('confirmed');
+
+    const res = await request(app).get('/api/admin/dashboard').set(auth(admin));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      expect.objectContaining({
+        eventId: event.id,
+        eventName: 'Rock Night',
+        totalTicketsSold: 3,
+        totalRevenue: 150,
+        seatsAvailable: 7,
+        totalSeats: 10,
+        occupancyPct: 30,
+      }),
+    ]);
+  });
+
+  it('forbids normal users with 403', async () => {
+    const { app, user } = await setup();
+    const res = await request(app).get('/api/admin/dashboard').set(auth(user));
+    expect(res.status).toBe(403);
+  });
+});

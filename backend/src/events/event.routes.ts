@@ -14,8 +14,8 @@ export const idParam = (raw: string | string[]): number => {
 export function eventRoutes(service: EventService): Router {
   const router = Router();
 
-  router.get('/', (_req, res) => {
-    res.json(service.listUpcoming());
+  router.get('/', (req, res) => {
+    res.json(service.listUpcoming(parse(searchSchema, req.query)));
   });
 
   // Declared before '/:id' routes so "search" is never treated as an id.
