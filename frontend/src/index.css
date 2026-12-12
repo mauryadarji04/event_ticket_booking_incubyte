@@ -1,0 +1,56 @@
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/bricolage-grotesque';
+@import 'tailwindcss';
+
+/* Design tokens. Ultramarine ink on cool paper; coral is reserved for "act now / danger". */
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f2f3f9;
+  --color-card: #ffffff;
+  --color-ink: #171a2e;
+  --color-muted: #5d6280;
+  --color-line: #dcdeeb;
+  --color-brand: #3a2ec9;
+  --color-brand-dark: #2a20a0;
+  --color-brand-soft: #e7e5fb;
+  --color-coral: #e5484d;
+  --color-coral-soft: #fde8e8;
+  --color-mint: #0f7b55;
+  --color-mint-soft: #dcf5ea;
+  --color-amber: #9a5b00;
+  --color-amber-soft: #fff0d4;
+}
+
+html { background: var(--color-paper); color: var(--color-ink); }
+body { font-family: var(--font-sans); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/*
+ * The ticket: a card whose left/right edges have semicircular notches at the tear line.
+ * --stub is the width of the right-hand stub; the notches are punched out with radial gradients.
+ */
+.ticket {
+  --stub: 7.5rem;
+  --notch: 0.7rem;
+  background: var(--color-card);
+  border-radius: 1rem;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+.ticket-wrap { filter: drop-shadow(0 1px 0 var(--color-line)) drop-shadow(0 6px 10px rgb(23 26 46 / 0.06)); }
+.tear { border-left: 2px dashed var(--color-line); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.35s ease-out both; }
