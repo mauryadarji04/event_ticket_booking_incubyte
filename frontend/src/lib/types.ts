@@ -20,6 +20,19 @@ export interface EventItem {
 
 export type EventInput = Omit<EventItem, 'id'>;
 
+export type SortBy = 'dateTime' | 'price' | 'name';
+export type SortDir = 'asc' | 'desc';
+
+export interface EventPage {
+  events: EventItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export type BookingStatus = 'confirmed' | 'cancelled' | 'waitlisted';
+
 export interface BookingItem {
   id: number;
   userId: number;
@@ -27,9 +40,22 @@ export interface BookingItem {
   tickets: number;
   totalPrice: number;
   bookedAt: string;
-  status: 'confirmed' | 'cancelled';
+  status: BookingStatus;
   cancellable: boolean;
+  waitlistPosition?: number;
   event: Pick<EventItem, 'id' | 'code' | 'name' | 'venue' | 'category' | 'dateTime'>;
+}
+
+export interface EventStats {
+  eventId: number;
+  eventName: string;
+  venue: string;
+  dateTime: string;
+  totalTicketsSold: number;
+  totalRevenue: number;
+  seatsAvailable: number;
+  totalSeats: number;
+  occupancyPct: number;
 }
 
 export interface SearchFilters {

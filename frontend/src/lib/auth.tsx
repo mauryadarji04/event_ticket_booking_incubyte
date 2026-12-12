@@ -34,6 +34,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A 401 on any request (expired token) signs the user out.
   useEffect(() => setUnauthorizedHandler(logout), [logout]);
 
+  // Validate stored token against /api/auth/me on load so invalid/expired tokens log out cleanly.
+  useEffect(() => {
+    if (!tokenStore.get()) return;
+    let cancelled = false;
+    api.me()
+      .then(({ user: fresh }) => {
+        if (cancelled) return;
+        try { localStorage.setItem(USER_KEY, JSON.stringify(fresh)); } catch { /* storage unavailable */ }
+        setUser(fresh);
+      })
+      .catch(() => {
+        if (!cancelled) logout();
+      });
+    return () => { cancelled = true; };
+  }, [logout]);
+
   const login = useCallback(async (email: string, password: string) => {
     const { token, user } = await api.login(email, password);
     tokenStore.set(token);

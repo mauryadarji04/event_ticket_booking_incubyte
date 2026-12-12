@@ -15,17 +15,19 @@ interface Props {
   /** Injectable clock keeps the card deterministic under test. */
   now?: number;
   onBook: (e: EventItem) => void;
+  onWaitlist?: (e: EventItem) => void;
   onEdit: (e: EventItem) => void;
   onAddSeats: (e: EventItem) => void;
   onDelete: (e: EventItem) => void;
 }
 
 /** One event, drawn as a ticket: details on the left, a date stub on the right of the tear line. */
-export function TicketCard({ event, isAdmin, now, onBook, onEdit, onAddSeats, onDelete }: Props) {
+export function TicketCard({ event, isAdmin, now, onBook, onWaitlist, onEdit, onAddSeats, onDelete }: Props) {
   const status = availability(event, now);
   const badge = BADGES[status];
   const { month, day, time } = dateParts(event.dateTime);
   const canBook = status === 'available' || status === 'low';
+  const showWaitlist = status === 'sold-out' && !!onWaitlist;
   const bookLabel = status === 'sold-out' ? 'Sold out' : status === 'started' ? 'Event started' : 'Book tickets';
 
   return (
@@ -49,9 +51,15 @@ export function TicketCard({ event, isAdmin, now, onBook, onEdit, onAddSeats, on
           </p>
 
           <div className="mt-auto flex flex-wrap gap-2 pt-1">
-            <Button onClick={() => onBook(event)} disabled={!canBook}>
-              {bookLabel}
-            </Button>
+            {showWaitlist ? (
+              <Button variant="secondary" onClick={() => onWaitlist(event)}>
+                Join waitlist
+              </Button>
+            ) : (
+              <Button onClick={() => onBook(event)} disabled={!canBook}>
+                {bookLabel}
+              </Button>
+            )}
             {isAdmin && (
               <>
                 <Button variant="secondary" onClick={() => onEdit(event)} aria-label={`Edit ${event.name}`}>Edit</Button>

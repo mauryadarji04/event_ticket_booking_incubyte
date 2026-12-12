@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { useAuth } from './lib/auth';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AuthPage } from './pages/AuthPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { EventsPage } from './pages/EventsPage';
@@ -15,6 +16,12 @@ function ProtectedLayout() {
       <Outlet />
     </>
   );
+}
+
+/** Restricts admin-only pages. */
+function AdminOnly() {
+  const { user } = useAuth();
+  return user?.role === 'admin' ? <Outlet /> : <Navigate to="/" replace />;
 }
 
 /** Logged-in users have no reason to see the login/register forms. */
@@ -34,6 +41,9 @@ export default function App() {
         <Route element={<ProtectedLayout />}>
           <Route path="/" element={<EventsPage />} />
           <Route path="/bookings" element={<BookingsPage />} />
+          <Route element={<AdminOnly />}>
+            <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import { hasActiveFilters } from '../lib/format';
-import { CATEGORIES, EMPTY_FILTERS, type SearchFilters } from '../lib/types';
-import { Button, Field, Input } from './ui';
+import { CATEGORIES, EMPTY_FILTERS, type SearchFilters, type SortBy, type SortDir } from '../lib/types';
+import { Button, Field, Input, Select } from './ui';
 
-/** Name search and category chips are always visible; venue, dates and price sit behind "More filters". */
-export function FilterBar({ filters, onChange }: { filters: SearchFilters; onChange: (f: SearchFilters) => void }) {
+interface Props {
+  filters: SearchFilters;
+  onChange: (f: SearchFilters) => void;
+  sortBy?: SortBy;
+  sortDir?: SortDir;
+  onSortChange?: (sortBy: SortBy, sortDir: SortDir) => void;
+}
+
+/** Name search, sort controls, and category chips are always visible; venue, dates and price sit behind "More filters". */
+export function FilterBar({ filters, onChange, sortBy = 'dateTime', sortDir = 'asc', onSortChange }: Props) {
   const [open, setOpen] = useState(false);
   const set = (k: keyof SearchFilters, v: string) => onChange({ ...filters, [k]: v });
 
@@ -14,6 +22,28 @@ export function FilterBar({ filters, onChange }: { filters: SearchFilters; onCha
         <div className="min-w-0 flex-1 basis-64">
           <Input type="search" aria-label="Search by event name" placeholder="Search events by name" value={filters.name} onChange={(e) => set('name', e.target.value)} />
         </div>
+        {onSortChange && (
+          <div className="flex items-center gap-1.5">
+            <Select
+              aria-label="Sort events by"
+              value={sortBy}
+              onChange={(e) => onSortChange(e.target.value as SortBy, sortDir)}
+              className="w-auto min-w-32"
+            >
+              <option value="dateTime">Sort: Date</option>
+              <option value="price">Sort: Price</option>
+              <option value="name">Sort: Name</option>
+            </Select>
+            <Button
+              type="button"
+              variant="secondary"
+              aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
+              onClick={() => onSortChange(sortBy, sortDir === 'asc' ? 'desc' : 'asc')}
+            >
+              {sortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
+            </Button>
+          </div>
+        )}
         <Button variant="secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? 'Hide filters' : 'More filters'}
         </Button>

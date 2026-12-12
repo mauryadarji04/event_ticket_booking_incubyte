@@ -1,4 +1,4 @@
-import type { EventItem, SearchFilters } from './types';
+import type { EventItem, SearchFilters, SortBy, SortDir } from './types';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 export const formatPrice = (n: number) => money.format(n);
@@ -40,14 +40,25 @@ export function toLocalInput(iso: string): string {
 /** Value from <input type="datetime-local"> -> UTC ISO string for the API. */
 export const fromLocalInput = (local: string) => new Date(local).toISOString();
 
-/** Converts the filter form into API query params, dropping empty values. */
-export function filtersToQuery(f: SearchFilters): URLSearchParams {
+export interface ListOptions {
+  page?: number;
+  limit?: number;
+  sortBy?: SortBy;
+  sortDir?: SortDir;
+}
+
+/** Converts the filter form and optional pagination/sort into API query params, dropping empty values. */
+export function filtersToQuery(f: SearchFilters, opts?: ListOptions): URLSearchParams {
   const q = new URLSearchParams();
   (['name', 'venue', 'category', 'minPrice', 'maxPrice'] as const).forEach((k) => {
     if (f[k].trim()) q.set(k, f[k].trim());
   });
   if (f.from) q.set('from', new Date(f.from + 'T00:00:00').toISOString());
   if (f.to) q.set('to', new Date(f.to + 'T23:59:59.999').toISOString());
+  if (opts?.page !== undefined) q.set('page', String(opts.page));
+  if (opts?.limit !== undefined) q.set('limit', String(opts.limit));
+  if (opts?.sortBy) q.set('sortBy', opts.sortBy);
+  if (opts?.sortDir) q.set('sortDir', opts.sortDir);
   return q;
 }
 

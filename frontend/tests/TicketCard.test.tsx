@@ -29,6 +29,15 @@ describe('<TicketCard />', () => {
     expect(screen.getByRole('button', { name: 'Sold out' })).toBeDisabled();
   });
 
+  it('shows Join waitlist when sold out and onWaitlist is provided', async () => {
+    const onWaitlist = vi.fn();
+    renderCard({ seatsAvailable: 0 }, false, { onWaitlist });
+    const btn = screen.getByRole('button', { name: 'Join waitlist' });
+    expect(btn).toBeEnabled();
+    await userEvent.click(btn);
+    expect(onWaitlist).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+  });
+
   it('disables the Book button when the event has already started', () => {
     renderCard({ dateTime: '2029-12-31T12:00:00.000Z' });
     expect(screen.getByRole('button', { name: 'Event started' })).toBeDisabled();

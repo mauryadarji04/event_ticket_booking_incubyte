@@ -2,25 +2,37 @@
 @import '@fontsource-variable/bricolage-grotesque';
 @import 'tailwindcss';
 
-/* Design tokens. Ultramarine ink on cool paper; coral is reserved for "act now / danger". */
+/* Design tokens. Adapts automatically to light and dark color schemes. */
 @theme {
   --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #f2f3f9;
-  --color-card: #ffffff;
-  --color-ink: #171a2e;
-  --color-muted: #5d6280;
-  --color-line: #dcdeeb;
-  --color-brand: #3a2ec9;
-  --color-brand-dark: #2a20a0;
-  --color-brand-soft: #e7e5fb;
-  --color-coral: #e5484d;
-  --color-coral-soft: #fde8e8;
-  --color-mint: #0f7b55;
-  --color-mint-soft: #dcf5ea;
-  --color-amber: #9a5b00;
-  --color-amber-soft: #fff0d4;
+  --color-paper: light-dark(#f2f3f9, #0e101b);
+  --color-card: light-dark(#ffffff, #171a2b);
+  --color-ink: light-dark(#171a2e, #eef0fb);
+  --color-muted: light-dark(#5d6280, #9da3c2);
+  --color-line: light-dark(#dcdeeb, #2a2f4a);
+  --color-brand: light-dark(#3a2ec9, #7c74ff);
+  --color-brand-dark: light-dark(#2a20a0, #655ce6);
+  --color-brand-soft: light-dark(#e7e5fb, #232247);
+  --color-coral: light-dark(#e5484d, #ff6b70);
+  --color-coral-soft: light-dark(#fde8e8, #3d1c22);
+  --color-mint: light-dark(#0f7b55, #3dd69e);
+  --color-mint-soft: light-dark(#dcf5ea, #12382b);
+  --color-amber: light-dark(#9a5b00, #ffb84d);
+  --color-amber-soft: light-dark(#fff0d4, #3d2c10);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 html { background: var(--color-paper); color: var(--color-ink); }
@@ -49,8 +61,60 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
     radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
     radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
 }
-.ticket-wrap { filter: drop-shadow(0 1px 0 var(--color-line)) drop-shadow(0 6px 10px rgb(23 26 46 / 0.06)); }
+.ticket-wrap {
+  filter: drop-shadow(0 1px 0 var(--color-line)) drop-shadow(0 6px 10px light-dark(rgb(23 26 46 / 0.06), rgb(0 0 0 / 0.35)));
+}
 .tear { border-left: 2px dashed var(--color-line); }
+
+/* Responsive sales dashboard table with sticky headers */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 75vh);
+  container-type: inline-size;
+}
+.table-wrapper table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+.table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+@container (width < 640px) {
+  .table-wrapper table,
+  .table-wrapper thead,
+  .table-wrapper tbody,
+  .table-wrapper tr,
+  .table-wrapper th,
+  .table-wrapper td {
+    display: block;
+  }
+  .table-wrapper thead {
+    display: none;
+  }
+  .table-wrapper tbody tr {
+    margin-block-end: 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-line);
+    padding: 0.75rem;
+    background: var(--color-card);
+  }
+  .table-wrapper tbody th,
+  .table-wrapper tbody td {
+    padding: 0.25rem 0;
+    border: 0;
+    text-align: left;
+  }
+  .table-wrapper tbody td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+}
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise 0.35s ease-out both; }

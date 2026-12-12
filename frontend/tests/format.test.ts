@@ -55,4 +55,9 @@ describe('filters', () => {
     expect(new Date(q.get('from')!).getTime()).toBe(new Date('2030-03-01T00:00:00').getTime());
     expect(new Date(q.get('to')!).getTime()).toBe(new Date('2030-03-02T23:59:59.999').getTime());
   });
+
+  it('includes pagination and sorting options when supplied', () => {
+    const q = filtersToQuery(EMPTY_FILTERS, { page: 2, limit: 6, sortBy: 'price', sortDir: 'desc' });
+    expect(Object.fromEntries(q)).toEqual({ page: '2', limit: '6', sortBy: 'price', sortDir: 'desc' });
+  });
 });

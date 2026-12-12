@@ -1,7 +1,8 @@
-import type { BookingItem, EventInput, EventItem, SearchFilters, User } from './types';
-import { filtersToQuery, hasActiveFilters } from './format';
+import { EMPTY_FILTERS, type BookingItem, type EventInput, type EventItem, type EventPage, type EventStats, type SearchFilters, type User } from './types';
+import { filtersToQuery, hasActiveFilters, type ListOptions } from './format';
 
 const TOKEN_KEY = 'booking.token';
+const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
 
 export const tokenStore = {
   get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
@@ -24,7 +25,7 @@ export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn;
 
 async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const token = tokenStore.get();
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     method: init.method ?? 'GET',
     headers: {
       ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -46,17 +47,25 @@ export const api = {
     request<{ user: User }>('/auth/register', { method: 'POST', body: { name, email, password } }),
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } }),
+  me: () => request<{ user: User }>('/auth/me'),
 
-  listEvents: (filters?: SearchFilters) =>
-    filters && hasActiveFilters(filters)
-      ? request<EventItem[]>(`/events/search?${filtersToQuery(filters)}`)
-      : request<EventItem[]>('/events'),
+  listEvents: (filters?: SearchFilters, opts?: ListOptions) => {
+    const active = filters && hasActiveFilters(filters);
+    const q = filtersToQuery(filters ?? EMPTY_FILTERS, opts);
+    const qs = q.toString();
+    const base = active ? '/events/search' : '/events';
+    return request<EventPage>(qs ? `${base}?${qs}` : base);
+  },
   createEvent: (e: EventInput) => request<EventItem>('/events', { method: 'POST', body: e }),
   updateEvent: (id: number, e: Partial<EventInput>) => request<EventItem>(`/events/${id}`, { method: 'PUT', body: e }),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
   addSeats: (id: number, seats: number) => request<EventItem>(`/events/${id}/add-seats`, { method: 'POST', body: { seats } }),
 
   book: (id: number, tickets: number) => request<{ id: number }>(`/events/${id}/book`, { method: 'POST', body: { tickets } }),
+  joinWaitlist: (id: number, tickets: number) =>
+    request<BookingItem>(`/events/${id}/waitlist`, { method: 'POST', body: { tickets } }),
   myBookings: () => request<BookingItem[]>('/bookings/me'),
   cancelBooking: (id: number) => request<{ id: number }>(`/bookings/${id}/cancel`, { method: 'POST' }),
+
+  dashboard: () => request<EventStats[]>('/admin/dashboard'),
 };
