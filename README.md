@@ -77,8 +77,8 @@ Anyone can also register. Registering with an email listed in `ADMIN_EMAILS` cre
 ### Running the tests
 
 ```bash
-cd backend  && npm test              # 77 tests; add :coverage for a coverage report -> npm run test:coverage
-cd frontend && npm test              # 27 tests
+cd backend  && npm test              # 77 API tests (npm run test:coverage adds a coverage report)
+cd frontend && npm test              # 27 UI tests
 ```
 
 The full results are in [docs/test-report.md](docs/test-report.md). Backend coverage is about 99% of lines.
