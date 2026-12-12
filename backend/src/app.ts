@@ -25,7 +25,7 @@ export function createApp(config: AppConfig) {
   app.use(
     cors(
       config.corsOrigin
-        ? { origin: config.corsOrigin.split(',').map((o) => o.trim()), credentials: false }
+        ? { origin: config.corsOrigin.split(',').map((o) => o.trim().replace(/\/+$/, '')), credentials: false }
         : undefined,
     ),
   );

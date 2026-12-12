@@ -2,7 +2,10 @@ import { EMPTY_FILTERS, type BookingItem, type EventInput, type EventItem, type 
 import { filtersToQuery, hasActiveFilters, type ListOptions } from './format';
 
 const TOKEN_KEY = 'booking.token';
-const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
+const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
 
 export const tokenStore = {
   get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
